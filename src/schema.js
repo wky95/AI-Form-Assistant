@@ -34,6 +34,7 @@ export const config = z
     prompt: z.string().max(2000).default(""),
     language: short.default("依題意"),
     format: short.default("依題意"),
+    kbMode: z.enum(["search", "full"]).default("search"),
     kb: z.union([name, z.literal("")]).default(""),
     keys: z
       .array(z.string().regex(/^(?:Alt|Ctrl|Meta)(?:\+Shift)?\+Key[A-Z]$/))

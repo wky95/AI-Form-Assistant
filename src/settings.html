@@ -122,7 +122,7 @@
     </p>
     <label
       ><input type="checkbox" id="plan" />
-      已確認僅使用方案額度，允許傳送本題、圖片及選用的講義片段與上下文</label
+      已確認僅使用方案額度，允許傳送本題、圖片及選用的講義（片段或全文）與上下文</label
     >
     <label
       ><input type="checkbox" id="fallback" /> Plus 無法登入或額度耗盡時改用
@@ -156,7 +156,18 @@
       >使用<select id="kb">
         <option value="">不使用</option>
       </select></label
-    ><label>新建或重建的名稱<input id="name" placeholder="例：計組" /></label>
+    >
+    <label
+      >載入模式<select id="kbMode">
+        <option value="search">搜尋相關片段（最多 3 段）</option>
+        <option value="full">全文載入（整個知識庫）</option>
+      </select></label
+    >
+    <p>
+      全文模式會在每次雲端答題、核對及備援時傳送所選庫的所有文字、檔名與頁碼，可能大幅增加用量。不包含講義圖片。超過
+      30 萬字元請分庫使用。
+    </p>
+    <label>新建或重建的名稱<input id="name" placeholder="例：計組" /></label>
     <button id="index">選擇檔案並建索引</button>
     <button id="delete">刪除所選庫</button>
     <p>匯入時建議開啟擴充功能選項頁，避免彈窗消失。重建會取代同名索引。</p>

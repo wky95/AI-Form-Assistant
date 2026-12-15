@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import JSZip from "jszip";
-import { index, remove, retrieve, list } from "../src/kb.js";
+import { fullText, index, remove, retrieve, list } from "../src/kb.js";
 test("PDFKit, PPTX, TXT and Markdown retrieval, replacement and deletion", async (t) => {
   const dir = fs.mkdtempSync("/tmp/afa-kb-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -36,8 +36,41 @@ test("PDFKit, PPTX, TXT and Markdown retrieval, replacement and deletion", async
     assert.equal(hit.file, f);
     assert.equal(hit.page, page);
   }
+  assert.deepEqual(
+    fullText("test", dest)
+      .filter((r) => r.file === "deck.pptx")
+      .map((r) => r.page),
+    [1, 2],
+  );
   await index("test", [dir + "/a.txt"], dest);
   assert.deepEqual(retrieve("test", "Rutherford", dest), []);
   remove("test", dest);
   assert.deepEqual(list(dest), []);
+});
+
+test("full text preserves overlapping windows, Unicode and same-name files", async (t) => {
+  const dir = fs.mkdtempSync("/tmp/afa-full-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const texts = [
+    "甲".repeat(699) + "🌊" + "b".repeat(900),
+    "c".repeat(700),
+    "d".repeat(701),
+    "e",
+  ];
+  const files = texts.map((s, i) => {
+    fs.mkdirSync(dir + "/" + i);
+    const f = dir + "/" + i + "/notes.txt";
+    fs.writeFileSync(f, s);
+    return f;
+  });
+  await index("test", files, dir);
+  assert.deepEqual(
+    fullText("test", dir).map((r) => r.body),
+    texts,
+  );
+  assert.deepEqual(retrieve("test", "unrelated", dir), []);
+  assert.throws(() => fullText("", dir), /KB_REQUIRED/);
+  fs.writeFileSync(files[0], "a ".repeat(150001));
+  await index("test", [files[0]], dir);
+  assert.throws(() => fullText("test", dir), /KB_TOO_LARGE/);
 });

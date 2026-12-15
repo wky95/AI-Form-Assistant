@@ -77,6 +77,7 @@ const terms = (s) => [
   ),
   ...new Set([...s.matchAll(/(?=(\p{Script=Han}{2}))/gu)].map((m) => m[1])),
 ];
+const stride = 700;
 export async function index(name, paths, dir = base) {
   const chunks = [],
     postings = Object.create(null);
@@ -97,7 +98,7 @@ export async function index(name, paths, dir = base) {
     );
     content.forEach((s, i) => {
       let chapter = s.trim().split("\n")[0].slice(0, 80);
-      for (let j = 0; j < s.length; j += 700) {
+      for (let j = 0; j < s.length; j += stride) {
         const body = s.slice(j, j + 800);
         chapter = body.match(/^#{1,6} (.+)/m)?.[1].slice(0, 80) || chapter;
         const id =
@@ -135,4 +136,39 @@ export function retrieve(name, s, dir = base) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([i]) => chunks[i]);
+}
+
+// Existing indexes advance 700 UTF-16 units per 800-unit window.
+// Each nonempty page ends with a window of at most one stride.
+export function fullText(name, dir = base) {
+  ensure(name, "KB_REQUIRED");
+  const { chunks } = JSON.parse(fs.readFileSync(file(name, dir)));
+  ensure(Array.isArray(chunks) && chunks.length, "EMPTY");
+  const refs = [];
+  let current,
+    size = 0;
+  for (const { file, page, chapter, body } of chunks) {
+    ensure(
+      typeof file === "string" &&
+        Number.isInteger(page) &&
+        page > 0 &&
+        typeof chapter === "string" &&
+        typeof body === "string" &&
+        body.length > 0 &&
+        body.length <= 800,
+      "KB_INVALID",
+    );
+    if (!current) {
+      current = { file, page, chapter, body: "" };
+      refs.push(current);
+    }
+    ensure(current.file === file && current.page === page, "KB_INVALID");
+    const part = body.slice(0, stride);
+    size += part.length;
+    ensure(size <= 300000, "KB_TOO_LARGE");
+    current.body += part;
+    if (body.length <= stride) current = undefined;
+  }
+  ensure(!current, "KB_INVALID");
+  return refs;
 }

@@ -28,6 +28,10 @@ async function init() {
     if (k === "keys") v.forEach((key, i) => ($("k" + i).value = key));
     else $(k)[typeof v === "boolean" ? "checked" : "value"] = v;
   }
+  const resetMode = () => {
+    $("kbMode").value = "search";
+  };
+  $("kb").onchange = resetMode;
   $("open").onclick = () => chrome.runtime.openOptionsPage();
   for (const action of ["save", "clear", "undo", "cancel", "index", "delete"])
     $(action).onclick = async () => {
@@ -38,7 +42,11 @@ async function init() {
         action === "index" &&
         (!name ||
           (Array.from($("kb").options).some((o) => o.value === name) &&
-            !confirm("重建 " + name + "？")))
+            !confirm(
+              "重建 " +
+                name +
+                "？若這是正在使用的全文庫，新內容將立即套用到後續請求。",
+            )))
       )
         return;
       const settings = Object.fromEntries(
@@ -49,6 +57,23 @@ async function init() {
             : $(k)[typeof v === "boolean" ? "checked" : "value"],
         ]),
       );
+      if (action === "save" && settings.kbMode === "full") {
+        if (!settings.kb) return show("請先選擇知識庫");
+        const targets =
+          settings.provider === "mock"
+            ? "Mock 離線"
+            : settings.provider === "gemini"
+              ? "Gemini"
+              : settings.fallback
+                ? "ChatGPT 或 Gemini 備援"
+                : "ChatGPT";
+        if (
+          !confirm(
+            `確定啟用「${settings.kb}」全文載入？目前服務為 ${targets}。每次雲端答題與核對都會傳送整庫文字、檔名及頁碼，並消耗額度。`,
+          )
+        )
+          return;
+      }
       const x = await send({ action, name, settings });
       show(
         x.ok
@@ -58,11 +83,13 @@ async function init() {
           : x.error || "請在表單頁開啟",
       );
       if (x.ok && action === "index") {
+        resetMode();
         add("kb", name);
         $("kb").value = name;
         show("已建立 " + x.chunks + " 個片段，請儲存設定");
       }
       if (x.ok && action === "delete") {
+        resetMode();
         $("kb").selectedOptions[0].remove();
         $("kb").value = "";
         $("save").click();

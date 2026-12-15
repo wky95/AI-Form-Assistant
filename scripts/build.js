@@ -24,7 +24,7 @@ fs.writeFileSync(
       manifest_version: 3,
       key,
       name: "AI Form Assistant",
-      version: "0.1.1",
+      version: "0.1.2",
       permissions: ["nativeMessaging", "storage"],
       action: { default_popup: "settings.html" },
       options_page: "settings.html",

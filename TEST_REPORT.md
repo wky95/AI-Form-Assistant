@@ -54,3 +54,8 @@ Chrome 註冊檔已存在，但連線回報 DISCONNECT。僅 Mock 模式、完�
 舊版安裝在專案根目錄執行 `./scripts/install-host.sh && ./start.sh login`。登入取得的續期憑證只保存在本機 Keychain。開啟設定、列出模型或開始 Plus 答題時，若有效期剩不到一分鐘或已過期，使用同一帳號的正式 client ID 向固定的官方端點換發憑證。使用跨程序 SQLite 鎖避免重複換發，鎖檔不保存登入資料。網路失敗保留原紀錄，不重送推理。若授權已撤回或續期憑證失效，需重新登入。登出清除本機憑證，遠端授權可至 ChatGPT 設定撤回。
 
 依據 [OpenAI 帳號與工作階段文件](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)。續期以離線替身測試，尚未驗證實際帳號換發。
+
+
+## 0.1.2 全文載入
+
+45 項離線測試通過。新增跨切片重組、同名文件、Unicode、超限拒絕及替身模型雙次推理與引用映射驗證。未以真實雲端模型或瀏覽器驗收全文模式。

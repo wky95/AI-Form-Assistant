@@ -5,7 +5,7 @@
 1. MV3 isolated content → worker → 固定 ID 的 macOS native host，單請求生命週期、取消、逾時、來源檢查，設定頁獨立。
 2. 雙擊、選取與指向快捷鍵。抽取題文、原圖、公式、選項與限制。支援單複選、短長答、下拉、量表、評分、兩類矩陣、日期時間及時長。提交前比對原 DOM、版本與值，寫後讀回，失敗還原，保留一次復原。
 3. 本機 OAuth PKCE 與方案模型探索，選用已確認免費的 Gemini，分離 mock。外部文字皆為資料，僅接受符合 schema 的答案。驗證與查證不足時拒答。
-4. 指定檔案建立分庫全文索引，附檔名、頁與標題，只傳命中片段。已確認紀錄限目前文件記憶體，手改及撤回失效。
+4. 指定檔案建立分庫全文索引，附檔名、頁與標題，預設只傳命中片段，使用者確認全文模式後每次推理附整庫文字。已確認紀錄限目前文件記憶體，手改及撤回失效。
 5. 重建、測試矩陣、提供本機驗收途徑。擷取、填入、拒答與知識正確率分計。功能邊界以 VALIDATION.md 和 TEST_REPORT.md 為準。
 
 ## 模組與資料生命週期
@@ -20,7 +20,7 @@
 |src/host.js|只接受指定 origin，4-byte LE 長度 + UTF-8 JSON，最大12 MB。單次請求120秒，worker 125秒。斷線中止，stdout 僅協定。|
 |src/auth.js、providers.js|OAuth callback 比對 host、path、state，授權碼與 PKCE 交換，JWKS 驗簽、aud、iss、exp、nonce、帳號與 scopes。Provider 介面回傳名稱、模型、ask，接受固定 instructions、input、圖片與 AbortSignal。|
 |src/schema.js、engine.js|job 僅含 action、request、session、fingerprint、q、history。選項依序用 o0 等 ID。模型只可給 status、type、answer、reason、sources。後端加 request、verified、provider、model、search。拒絕未知欄位、無來源 ID、型別或數量不符。|
-|src/kb.js|指定來源建立本地 postings，按命中詞逆文件頻率加總，回傳前三段。來源以 S1 等標識，本機還原成檔名頁次或固定 URL。|
+|src/kb.js|指定來源建立本地 postings，按命中詞逆文件頻率加總，回傳前三段。kbMode=full 時依 700 單位步幅重組每頁，正文上限 300,000 UTF-16 單位，超限拒絕且不截斷。來源以 S1 等標識，本機還原成檔名頁次或固定 URL。|
 |src/settings.*、cli.js|設定、連線、模型列舉、明確同意、手動 CLI 授權與線上 probe。|
 
 ## 填入及失敗行為
