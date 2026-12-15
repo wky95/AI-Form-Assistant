@@ -9,6 +9,13 @@ const id = createHash("sha256")
   .replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
 fs.mkdirSync("dist/extension", { recursive: true });
 await build({
+  define: {
+    __AFA_HOST__: JSON.stringify(
+      process.env.AFA_BRAVE === "1"
+        ? "local.ai_form_assistant_brave"
+        : "local.ai_form_assistant",
+    ),
+  },
   entryPoints: ["src/content.js", "src/worker.js", "src/settings.js"],
   outdir: "dist/extension",
   bundle: true,
@@ -24,7 +31,7 @@ fs.writeFileSync(
       manifest_version: 3,
       key,
       name: "AI Form Assistant",
-      version: "0.1.3",
+      version: "0.1.4",
       permissions: ["nativeMessaging", "storage"],
       action: { default_popup: "settings.html" },
       options_page: "settings.html",
@@ -52,7 +59,10 @@ fs.writeFileSync(
   "dist/host.json",
   JSON.stringify(
     {
-      name: "local.ai_form_assistant",
+      name:
+        process.env.AFA_BRAVE === "1"
+          ? "local.ai_form_assistant_brave"
+          : "local.ai_form_assistant",
       description: "AI Form Assistant",
       path: process.cwd() + "/start.sh",
       type: "stdio",

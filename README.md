@@ -27,6 +27,10 @@ chmod +x setup.sh start.sh validate.sh scripts/install-host.sh
 
 安裝腳本會用鎖定版本安裝依賴、編譯 Swift、打包、跑測試，最後把後端複製到 Application Support 並將更新路徑的註冊檔寫到 ~/Library/Application Support/Google/Chrome/NativeMessagingHosts/local.ai_form_assistant.json。不要用 sudo。Chrome 按需執行 start.sh，每個請求使用獨立程序，不必保持 Terminal 開啟。搬動資料夾或改 Node 位置後要重跑。只想建置及測試可用 `./setup.sh --local`。
 
+### Brave（macOS）
+
+使用 `AFA_BRAVE=1 ./setup.sh` 建置安裝，從 `brave://extensions` 載入同一次建置的 `dist/extension`。更新及驗證也要設定 `AFA_BRAVE=1`。Brave 使用 Google/Chrome/NativeMessagingHosts 目錄，這個版本會另建 `local.ai_form_assistant_brave.json`，保留 Chrome 原有檔案。同 ID 的 Chrome 擴充功能也能存取此後端。若舊版只顯示 INVALID，請確認擴充功能和本機後端來自同一次建置。
+
 ## 2 載入與離線檢查
 
 1. 打開 `chrome://extensions`，開啟開發人員模式，按「載入未封裝項目」，選本專案 **dist/extension**。核對 ID 為 `kmhlbkaceemdhhleeaggdpkcnljcdnlh`。固定到工具列。每次重新載入套件後重新整理表單。
@@ -77,7 +81,7 @@ chmod +x setup.sh start.sh validate.sh scripts/install-host.sh
 
 ## 6 本機知識庫與隱私
 
-在「完整設定頁 → 知識庫」輸入庫名，按「選擇講義資料夾」，選擇專用資料夾後確認載入模式並儲存。之後只要把講義放進該資料夾。每次提問前會檢查第一層檔案的增刪和修改，變更時重建索引。隱藏檔、符號連結、子資料夾不會加入。請留意新檔也會依模式傳送。資料夾移動或失去權限時請重新綁定，空資料夾會停止答題。移除檔案不會刪除已存的歷史問答。資料夾路徑與檔案資訊只保存在本機索引。
+在「完整設定頁 → 知識庫」貼上專用資料夾路徑（例如 `~/Documents/計網講義`），按「連結此路徑」，看到檔案數後選載入模式並儲存。庫名可留白以使用資料夾名稱。也可輸入庫名後按「選擇講義資料夾」。路徑只送到本機程式，模型僅取得選定模式的文字及來源資訊。之後只要把講義放進該資料夾。每次提問前會檢查第一層檔案的增刪和修改，變更時重建索引。隱藏檔、符號連結、子資料夾不會加入。請留意新檔也會依模式傳送。資料夾移動或失去權限時請重新綁定，空資料夾會停止答題。移除檔案不會刪除已存的歷史問答。資料夾路徑與檔案資訊只保存在本機索引。
 
 「一次匯入個別檔案」可建立靜態索引。也可由 Terminal 指定資料夾或多檔。重建同名庫會整批取代舊索引，更新時請指定完整來源清單。
 

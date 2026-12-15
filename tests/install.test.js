@@ -10,7 +10,8 @@ test("host registration uses a self-tested independent runtime", (t) => {
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   execFileSync("./scripts/install-host.sh", { env: { ...process.env, HOME: home } });
   const base = path.join(home, "Library/Application Support");
-  const file = path.join(base, "Google/Chrome/NativeMessagingHosts/local.ai_form_assistant.json");
+  const name = process.env.AFA_BRAVE === "1" ? "local.ai_form_assistant_brave" : "local.ai_form_assistant";
+  const file = path.join(base, "Google/Chrome/NativeMessagingHosts", name + ".json");
   const host = JSON.parse(fs.readFileSync(file));
   assert.ok(host.path.startsWith(base + "/AI Form Assistant/host."));
   assert.deepEqual(host.allowed_origins, JSON.parse(fs.readFileSync("dist/host.json")).allowed_origins);

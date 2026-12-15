@@ -177,9 +177,18 @@
       30 萬字元請分庫使用。
     </p>
     <label>新建或重建的名稱<input id="name" placeholder="例：計組" /></label>
+    <label
+      >講義資料夾路徑<input
+        id="folderPath"
+        type="text"
+        placeholder="~/Documents/計網講義"
+        autocomplete="off"
+    /></label>
+    <button id="bindPath">連結此路徑</button>
     <button id="folder">選擇講義資料夾</button>
     <p>
-      輸入庫名後選專用資料夾。答題前會自動同步此層的 PDF、PPTX、TXT 和
+      貼上資料夾路徑並按「連結此路徑」，庫名可留空以使用資料夾名稱。也可以輸入庫名後選專用資料夾。答題前會自動同步此層的
+      PDF、PPTX、TXT 和
       MD，略過隱藏檔、連結與子資料夾。新放入的講義也會依載入模式傳送。
     </p>
     <button id="index">一次匯入個別檔案</button>

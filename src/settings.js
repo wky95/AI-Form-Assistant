@@ -45,18 +45,26 @@ async function init() {
     "clear",
     "undo",
     "cancel",
+    "bindPath",
     "folder",
     "index",
     "delete",
   ])
     $(action).onclick = async () => {
-      const name = $(action === "delete" ? "kb" : "name").value.trim();
-      if (["folder", "index"].includes(action) && !name)
-        return show("請先輸入知識庫名稱");
+      const path = $("folderPath").value.trim();
+      const importing = ["bindPath", "folder", "index"].includes(action);
+      let name = $(action === "delete" ? "kb" : "name").value.trim();
+      if (action === "bindPath") {
+        if (!path) return show("請貼上講義資料夾的完整路徑");
+        if (!name) name = path.split("/").filter(Boolean).at(-1) || "";
+      }
+      if (importing && name && !/^[\p{L}\d_-]{1,40}$/u.test(name))
+        return show("請填寫 1 至 40 字的庫名，限中英文、數字、底線或連字號");
+      if (importing && !name) return show("請先輸入知識庫名稱");
       if (action === "delete" && (!name || !confirm("刪除索引 " + name + "？")))
         return;
       if (
-        ["folder", "index"].includes(action) &&
+        importing &&
         (!name ||
           (Array.from($("kb").options).some((o) => o.value === name) &&
             !confirm(
@@ -91,7 +99,26 @@ async function init() {
         )
           return;
       }
-      const x = await send({ action, name, settings });
+      if (importing) {
+        show("正在連結講義，請稍候…");
+        $(action).disabled = true;
+      }
+      const x = await send({
+        action,
+        name,
+        settings,
+        ...(action === "bindPath" ? { path } : {}),
+      }).catch(() => ({ ok: false, error: "連線中斷，請重新開啟設定頁" }));
+      if (importing) $(action).disabled = false;
+      const errors = {
+        FOLDER_PATH: "請使用 / 或 ~/ 開頭的專用資料夾，避免隱藏與上層路徑",
+        FOLDER_UNAVAILABLE: "無法開啟資料夾，請檢查路徑、權限與符號連結",
+        FOLDER_EMPTY: "資料夾第一層沒有可讀的講義",
+        FOLDER_CANCELLED: "已取消選擇，可直接貼上資料夾路徑",
+        INVALID: "請確認本機後端與擴充功能都已更新",
+      };
+      if (!x.ok && importing && Object.hasOwn(errors, x.error))
+        return show(errors[x.error]);
       show(
         x.ok
           ? action === "save"
@@ -101,9 +128,11 @@ async function init() {
               : "操作已送出"
           : x.error || "請在表單頁開啟",
       );
-      if (x.ok && ["folder", "index"].includes(action)) {
+      if (x.ok && importing) {
         resetMode();
         labelLibrary(name, x);
+        $("folderPath").value = "";
+        $("name").value = "";
         $("kb").value = name;
         show(
           x.folder

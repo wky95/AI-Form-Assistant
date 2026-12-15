@@ -127,6 +127,13 @@ export const job = z
   .strict()
   .refine((m) => m.history.every((h) => h.session === m.session));
 export const native = z.union([
+  z
+    .object({
+      action: z.literal("bindPath"),
+      name,
+      path: z.string().min(1).max(4096),
+    })
+    .strict(),
   z.object({ action: z.literal("status") }).strict(),
   z.object({ action: z.enum(["index", "folder", "delete"]), name }).strict(),
 ]);

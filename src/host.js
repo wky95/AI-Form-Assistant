@@ -8,6 +8,7 @@ import {
   remove,
   bindFolder,
   chooseFolder,
+  lecturePath,
   folderInfo,
 } from "./kb.js";
 import { solve } from "./engine.js";
@@ -37,6 +38,7 @@ async function handle(m) {
       ),
     };
   const x = native.parse(m);
+  if (x.action === "bindPath") return bindFolder(x.name, lecturePath(x.path));
   if (x.action === "folder") return bindFolder(x.name, chooseFolder());
   if (x.action === "index") return { chunks: await index(x.name, choose()) };
   if (x.action === "delete") {

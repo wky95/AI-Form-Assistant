@@ -105,3 +105,34 @@ test("linked folder syncs changes before use, excludes unrelated files and fails
   fs.renameSync(root, root + "2");
   await assert.rejects(refreshFolder("test", db), /FOLDER_UNAVAILABLE/);
 });
+
+test("typed paths are restricted to explicit folders and never taken from a question", async (t) => {
+  const { lecturePath } = await import("../src/kb.js");
+  const { native } = await import("../src/schema.js");
+  const dir = fs.mkdtempSync("/private/tmp/afa-path-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const root = dir + "/測試 data";
+  fs.mkdirSync(root);
+  fs.symlinkSync(root, dir + "/alias");
+  fs.writeFileSync(root + "/a.txt", "ok");
+  assert.equal(lecturePath(root + "/"), root);
+  for (const p of [
+    "",
+    "relative",
+    "/",
+    "~/",
+    dir + "/alias",
+    dir + "/../",
+    root + "/a.txt",
+    root + "/.private",
+    dir + "/missing",
+  ])
+    assert.throws(() => lecturePath(p));
+  assert.ok(
+    native.safeParse({ action: "bindPath", name: "demo", path: root }).success,
+  );
+  assert.equal(
+    native.safeParse({ action: "folder", name: "demo", path: root }).success,
+    false,
+  );
+});

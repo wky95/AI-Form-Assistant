@@ -78,6 +78,26 @@ const terms = (s) => [
   ...new Set([...s.matchAll(/(?=(\p{Script=Han}{2}))/gu)].map((m) => m[1])),
 ];
 const stride = 700;
+export function lecturePath(input) {
+  const value = input.trim();
+  ensure(
+    /^(~)?\//.test(value) &&
+      !/[\x00-\x1f]/.test(value) &&
+      !value.split("/").some((x) => x.startsWith(".")),
+    "FOLDER_PATH",
+  );
+  const root = path.resolve(
+    value.startsWith("~/") ? path.join(os.homedir(), value.slice(2)) : value,
+  );
+  ensure(root !== "/" && root !== os.homedir(), "FOLDER_PATH");
+  const stat = fs.lstatSync(root, { throwIfNoEntry: false });
+  ensure(
+    stat?.isDirectory() && fs.realpathSync(root) === root,
+    "FOLDER_UNAVAILABLE",
+  );
+  return root;
+}
+
 export function chooseFolder() {
   try {
     return execFileSync(

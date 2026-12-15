@@ -1,7 +1,7 @@
 import { allowed, config, job, result, ensure } from "./schema.js";
 import { sessions } from "./sessions.js";
 const updateSession = sessions(chrome.storage.local);
-const host = "local.ai_form_assistant";
+const host = __AFA_HOST__;
 const settings = async () =>
   config.parse((await chrome.storage.local.get("settings")).settings || {});
 chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -140,13 +140,15 @@ async function route(m, s) {
       settings: await settings(),
       ...(await chrome.storage.session.get("recent")),
     };
-  if (["status", "folder", "index", "delete"].includes(m.action))
+  if (["status", "bindPath", "folder", "index", "delete"].includes(m.action))
     return chrome.runtime
       .sendNativeMessage(
         host,
         m.action === "status"
           ? { action: "status" }
-          : { action: m.action, name: m.name },
+          : m.action === "bindPath"
+            ? { action: m.action, name: m.name, path: m.path }
+            : { action: m.action, name: m.name },
       )
       .catch((e) => ({ ok: false, error: e.message }));
   ensure(["undo", "cancel", "clear", "save"].includes(m.action), "INVALID");
