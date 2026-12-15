@@ -243,3 +243,119 @@ test("bundled persistent mode reuses form session after reload and removes undon
   await fill(2);
   assert.equal(entry().session, id);
 });
+
+test("single path replaces the previous path only after validation and can be disabled", async () => {
+  const local = {
+    settings: {
+      kb: "legacy",
+      kbMode: "full",
+      context: true,
+      persistent: true,
+      model: "demo",
+    },
+  };
+  const runtime = {
+    id: "ext",
+    getURL: (x) => "chrome-extension://ext/" + x,
+    onMessage: hook(),
+    onConnect: hook(),
+    sendNativeMessage: async (_, msg) => {
+      assert.equal(msg.action, "checkPath");
+      return msg.path === "/missing"
+        ? { ok: false, error: "FOLDER_UNAVAILABLE" }
+        : { ok: true, count: 2 };
+    },
+  };
+  run("worker", {
+    chrome: {
+      runtime,
+      storage: {
+        local: {
+          setAccessLevel() {},
+          get: async () => structuredClone(local),
+          set: async (x) => Object.assign(local, structuredClone(x)),
+        },
+        session: { get: async () => ({}) },
+      },
+      tabs: { query: async () => [] },
+    },
+  });
+  const call = (m, url = runtime.getURL("settings.html")) =>
+    new Promise((resolve) =>
+      runtime.onMessage.fire(m, { id: "ext", url }, resolve),
+    );
+  const { settings } = await call({ action: "get" });
+  assert.equal(settings.folderPath, "");
+  assert.equal(settings.kbMode, "search");
+  assert.equal(settings.model, "demo");
+  assert.equal(settings.persistent, true);
+  assert.ok(!("kb" in settings || "context" in settings));
+  const save = (folderPath) =>
+    call({ action: "save", settings: { ...settings, folderPath } });
+  assert.equal((await save("/first")).count, 2);
+  assert.equal((await save("/missing")).error, "FOLDER_UNAVAILABLE");
+  assert.equal(local.settings.folderPath, "/first");
+  assert.equal((await save("/second")).ok, true);
+  assert.equal(local.settings.folderPath, "/second");
+  assert.equal(
+    (
+      await call(
+        { action: "save", settings },
+        "https://docs.google.com/forms/d/demo/preview",
+      )
+    ).ok,
+    false,
+  );
+  assert.equal((await save("")).ok, true);
+  assert.equal(local.settings.folderPath, "");
+});
+
+test("settings expose one path, retain persistence and save without a library name", async () => {
+  const { storedConfig } = await import("../src/schema.js");
+  const settings = storedConfig({
+    provider: "mock",
+    persistent: true,
+    kb: "1",
+    context: false,
+  });
+  const { document } = parseHTML(
+    fs.readFileSync("dist/extension/settings.html", "utf8"),
+  );
+  const get = (id) => document.getElementById(id);
+  for (const id of [
+    "folder",
+    "index",
+    "delete",
+    "kb",
+    "name",
+    "context",
+    "bindPath",
+  ])
+    assert.equal(get(id), null);
+  for (const select of document.querySelectorAll("select"))
+    Object.defineProperty(select, "value", { writable: true, value: "" });
+  const sent = [];
+  run("settings", {
+    document,
+    chrome: {
+      storage: { onChanged: hook() },
+      runtime: {
+        sendMessage: async (m) => {
+          sent.push(m);
+          if (m.action === "get") return { settings };
+          if (m.action === "status")
+            return { ok: true, catalog: [], state: "READY" };
+          return { ok: true, count: 7 };
+        },
+      },
+    },
+  });
+  await wait(10);
+  assert.equal(get("persistent").checked, true);
+  assert.equal(get("folderPath").value, "");
+  get("folderPath").value = " ~/Documents/notes ";
+  await get("save").onclick();
+  assert.equal(sent.at(-1).settings.folderPath, "~/Documents/notes");
+  assert.equal(sent.at(-1).settings.persistent, true);
+  assert.match(get("notice").textContent, /7 份/);
+});

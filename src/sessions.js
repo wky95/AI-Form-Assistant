@@ -11,7 +11,7 @@ export function sessions(storage) {
         /\/(viewform|preview|formResponse)$/,
         "",
       );
-      const key = JSON.stringify([scope, cfg.kb, cfg.provider]);
+      const key = JSON.stringify([scope, cfg.folderPath, cfg.provider]);
       const { formSessions = {} } = await storage.get("formSessions");
       const entry = formSessions[key];
       if (message.action === "resume") {

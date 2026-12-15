@@ -81,19 +81,13 @@ for (const name of ["click", "input", "change", "keydown", "pointerdown"])
     },
     true,
   );
-function context() {
-  const out = [];
-  for (const [r, h] of history)
+function dropEditedAnswers() {
+  for (const [root, h] of history) {
     try {
-      if (!unchanged(h.d, h.after)) {
-        drop(r);
-        continue;
-      }
-      if (settings.context && h.record.verified) out.push(h.record);
-    } catch {
-      drop(r);
-    }
-  return out.slice(-4);
+      if (unchanged(h.d, h.after)) continue;
+    } catch {}
+    drop(root);
+  }
 }
 async function run(action, root) {
   if (busy) return;
@@ -149,13 +143,12 @@ async function run(action, root) {
     const q = await images(d);
     ensure(guard() && unchanged(d, before), "STALE");
     drop(root);
-    let records = context();
+    dropEditedAnswers();
     if (settings.persistent) {
       const saved = await chrome.runtime.sendMessage({ action: "resume" });
       ensure(saved.ok, saved.error || "SESSION_ERROR");
       ensure(guard() && unchanged(d, before), "STALE");
       session = saved.session;
-      records = [];
     }
     const port = (op.port = chrome.runtime.connect({ name: "one" }));
     const reply = await new Promise((resolve, reject) => {
@@ -168,7 +161,7 @@ async function run(action, root) {
         session,
         fingerprint,
         q,
-        history: records,
+        history: [],
       });
     });
     ensure(reply.ok, reply.error || "BACKEND");
@@ -192,21 +185,15 @@ async function run(action, root) {
       time: Date.now(),
       verified: a.verified,
     });
-    if (
-      (settings.context || settings.persistent) &&
-      record.success &&
-      guard()
-    ) {
+    if (settings.persistent && record.success && guard()) {
       history.set(root, { d, after: tx.after, record: record.data });
-      if (settings.persistent) {
-        const saved = await chrome.runtime.sendMessage({
-          action: "remember",
-          session,
-          fingerprint,
-          record: record.data,
-        });
-        if (!saved.ok) return status("SESSION_SAVE_FAILED");
-      }
+      const saved = await chrome.runtime.sendMessage({
+        action: "remember",
+        session,
+        fingerprint,
+        record: record.data,
+      });
+      if (!saved.ok) return status("SESSION_SAVE_FAILED");
     }
     status("FILLED");
   } catch (e) {
@@ -239,7 +226,7 @@ async function load() {
   settings = config.parse(
     await chrome.runtime.sendMessage({ action: "config" }),
   );
-  if (!settings.context && !settings.persistent) history.clear();
+  if (!settings.persistent) history.clear();
 }
 load()
   .then(() => {

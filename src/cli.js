@@ -1,5 +1,4 @@
 import { logout, login, sessionToken, models, vault } from "./auth.js";
-import { index, remove, list } from "./kb.js";
 import { solve } from "./engine.js";
 import fs from "node:fs";
 const [cmd, name, ...paths] = process.argv.slice(2);
@@ -26,15 +25,6 @@ try {
       console.table(
         await models(await sessionToken(), AbortSignal.timeout(15000)),
       );
-      break;
-    case "index":
-      console.log(await index(name, paths), "chunks");
-      break;
-    case "delete":
-      remove(name);
-      break;
-    case "list":
-      console.log(list());
       break;
     case "probe": {
       if (
@@ -89,7 +79,7 @@ try {
     }
     default:
       console.log(
-        "Native host starts on demand. Commands: login, models, logout, gemini, probe, index, list, delete",
+        "Native host starts on demand. Commands: login, models, logout, gemini, probe",
       );
   }
 } catch (e) {

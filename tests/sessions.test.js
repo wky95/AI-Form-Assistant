@@ -10,7 +10,7 @@ test("sessions survive restarts, isolate scopes, remove edits and reject late wr
     remove: async (key) => delete data[key],
   };
   const url = "https://docs.google.com/forms/d/demo/viewform";
-  const cfg = { persistent: true, kb: "course", provider: "plus" };
+  const cfg = { persistent: true, folderPath: "course", provider: "plus" };
   let update = sessions(storage);
   const resume = (u = url, c = cfg) => update(u, c, { action: "resume" });
   const { session } = await resume();
@@ -44,7 +44,7 @@ test("sessions survive restarts, isolate scopes, remove edits and reject late wr
     session,
   );
   assert.notEqual(
-    (await resume(url, { ...cfg, kb: "other" })).session,
+    (await resume(url, { ...cfg, folderPath: "other" })).session,
     session,
   );
   assert.notEqual(

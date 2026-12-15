@@ -1,9 +1,16 @@
-import { allowed, config, job, result, ensure } from "./schema.js";
+import {
+  allowed,
+  config,
+  storedConfig,
+  job,
+  result,
+  ensure,
+} from "./schema.js";
 import { sessions } from "./sessions.js";
 const updateSession = sessions(chrome.storage.local);
 const host = __AFA_HOST__;
 const settings = async () =>
-  config.parse((await chrome.storage.local.get("settings")).settings || {});
+  storedConfig((await chrome.storage.local.get("settings")).settings || {});
 chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 const report = async (code, meta = {}) =>
   chrome.storage.session.set({
@@ -43,7 +50,7 @@ chrome.runtime.onConnect.addListener((p) => {
         j.history = saved.history.filter(
           (h) => h.fingerprint !== j.fingerprint,
         );
-      } else if (!cfg.context) j.history = [];
+      } else j.history = [];
       if (done) return;
       report("RUNNING");
       n = chrome.runtime.connectNative(host);
@@ -97,7 +104,6 @@ chrome.runtime.onConnect.addListener((p) => {
       });
       n.postMessage({
         ...j,
-        history: cfg.context || cfg.persistent ? j.history : [],
         config: cfg,
       });
     } catch (e) {
@@ -108,8 +114,8 @@ chrome.runtime.onConnect.addListener((p) => {
 async function route(m, s) {
   if (allowed(s, chrome.runtime.id)) {
     if (m.action === "config") {
-      const { keys, double, context, persistent } = await settings();
-      return { keys, double, context, persistent };
+      const { keys, double, persistent } = await settings();
+      return { keys, double, persistent };
     }
     if (["resume", "remember", "drop"].includes(m.action)) {
       const out = await updateSession(s.url, await settings(), m);
@@ -140,21 +146,24 @@ async function route(m, s) {
       settings: await settings(),
       ...(await chrome.storage.session.get("recent")),
     };
-  if (["status", "bindPath", "folder", "index", "delete"].includes(m.action))
+  if (m.action === "status")
     return chrome.runtime
-      .sendNativeMessage(
-        host,
-        m.action === "status"
-          ? { action: "status" }
-          : m.action === "bindPath"
-            ? { action: m.action, name: m.name, path: m.path }
-            : { action: m.action, name: m.name },
-      )
+      .sendNativeMessage(host, { action: "status" })
       .catch((e) => ({ ok: false, error: e.message }));
   ensure(["undo", "cancel", "clear", "save"].includes(m.action), "INVALID");
+  let count = 0;
   if (m.action === "save") {
     const parsed = config.safeParse(m.settings);
     ensure(parsed.success, "INVALID_SETTINGS");
+    const { folderPath } = parsed.data;
+    if (folderPath) {
+      const checked = await chrome.runtime.sendNativeMessage(host, {
+        action: "checkPath",
+        path: folderPath,
+      });
+      ensure(checked.ok, checked.error);
+      count = checked.count;
+    } else parsed.data.kbMode = "search";
     await chrome.storage.local.set({ settings: parsed.data });
   }
   if (m.action === "clear") {
@@ -174,7 +183,7 @@ async function route(m, s) {
         .catch(() => false),
     ),
   );
-  return { ok: all || ok.some(Boolean) };
+  return { ok: all || ok.some(Boolean), count };
 }
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   route(m, s)

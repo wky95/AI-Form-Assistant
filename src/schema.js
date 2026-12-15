@@ -14,8 +14,7 @@ export const types = [
   "duration",
 ];
 export const id = z.string().uuid();
-const short = z.string().max(512),
-  name = z.string().regex(/^[\p{L}\d_-]{1,40}$/u);
+const short = z.string().max(512);
 export const config = z
   .object({
     provider: z.enum(["plus", "gemini", "mock"]).default("plus"),
@@ -30,13 +29,12 @@ export const config = z
     verify: z.boolean().default(true),
     search: z.boolean().default(false),
     persistent: z.boolean().default(false),
-    context: z.boolean().default(false),
     double: z.boolean().default(true),
     prompt: z.string().max(2000).default(""),
     language: short.default("依題意"),
     format: short.default("依題意"),
     kbMode: z.enum(["search", "full"]).default("search"),
-    kb: z.union([name, z.literal("")]).default(""),
+    folderPath: z.string().trim().max(4096).default(""),
     keys: z
       .array(z.string().regex(/^(?:Alt|Ctrl|Meta)(?:\+Shift)?\+Key[A-Z]$/))
       .length(4)
@@ -126,16 +124,20 @@ export const job = z
   })
   .strict()
   .refine((m) => m.history.every((h) => h.session === m.session));
+export function storedConfig(value = {}) {
+  // Never infer a filesystem path or opt in to retention from legacy settings.
+  const { kb, context, ...rest } = value;
+  if (kb && !rest.folderPath) rest.kbMode = "search";
+  return config.parse(rest);
+}
 export const native = z.union([
   z
     .object({
-      action: z.literal("bindPath"),
-      name,
+      action: z.literal("checkPath"),
       path: z.string().min(1).max(4096),
     })
     .strict(),
   z.object({ action: z.literal("status") }).strict(),
-  z.object({ action: z.enum(["index", "folder", "delete"]), name }).strict(),
 ]);
 export function ensure(ok, msg = "INVALID") {
   if (!ok) throw Error(msg);

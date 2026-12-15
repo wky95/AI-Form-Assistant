@@ -236,15 +236,12 @@ test("local signed OIDC, reject nonce / audience / identity mismatch", async () 
 });
 
 test("full library reaches both calls and maps citations, legacy default stays selective", async (t) => {
-  const { index } = await import("../src/kb.js");
-  const dir = fs.mkdtempSync("/tmp/afa-engine-");
+  const dir = fs.mkdtempSync("/private/tmp/afa-engine-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const files = ["one", "two", "three", "four"].map((x) => {
-    const f = dir + "/" + x + ".txt";
+  ["one", "two", "three", "four"].forEach((x, i) => {
+    const f = dir + "/" + i + x + ".txt";
     fs.writeFileSync(f, x);
-    return f;
   });
-  await index("course", files, dir);
   const seen = [];
   const send = fake(async ({ input }) => {
     const { references } = JSON.parse(input);
@@ -255,10 +252,10 @@ test("full library reaches both calls and maps citations, legacy default stays s
     });
   });
   const run = (opts) =>
-    solve(make(), { kb: "course", ...opts }, sig(), send, undefined, dir);
+    solve(make(), { folderPath: dir, ...opts }, sig(), send);
   await run({});
   const out = await run({ kbMode: "full" });
   const all = ["one", "two", "three", "four"];
   assert.deepEqual(seen, [[], [], all, all]);
-  assert.deepEqual(out.sources, ["four.txt p.1"]);
+  assert.deepEqual(out.sources, ["3four.txt p.1"]);
 });

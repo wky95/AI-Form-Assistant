@@ -138,16 +138,13 @@
   </details>
   <details>
     <summary>回答與查證</summary>
-    <label><input type="checkbox" id="verify" /> 獨立重答並比對</label
-    ><label
-      ><input type="checkbox" id="context" /> 帶入本頁最近四筆已核對問答</label
-    >
+    <label><input type="checkbox" id="verify" /> 獨立重答並比對</label>
     <label
       ><input type="checkbox" id="persistent" /> 保留工作階段直到清除快取</label
     >
     <p>
       開啟後，相同表單、知識庫及服務重開仍會帶入最近 20
-      筆已核對問答。題幹摘要、答案及來源會保存在此瀏覽器，並在答題時傳送。此選項優先於本頁模式。每次使用模型仍會傳送講義內容。
+      筆已核對問答。題幹摘要、答案及來源會保存在此瀏覽器，並在答題時傳送。
     </p>
     <label
       ><input type="checkbox" id="search" />
@@ -160,40 +157,27 @@
     </label>
   </details>
   <details>
-    <summary>知識庫</summary>
+    <summary>講義資料夾</summary>
     <label
-      >使用<select id="kb">
-        <option value="">不使用</option>
-      </select></label
-    >
-    <label
-      >載入模式<select id="kbMode">
-        <option value="search">搜尋相關片段（最多 3 段）</option>
-        <option value="full">全文載入（整個知識庫）</option>
-      </select></label
-    >
-    <p>
-      全文模式會在每次雲端答題、核對及備援時傳送所選庫的所有文字、檔名與頁碼，可能大幅增加用量。不包含講義圖片。超過
-      30 萬字元請分庫使用。
-    </p>
-    <label>新建或重建的名稱<input id="name" placeholder="例：計組" /></label>
-    <label
-      >講義資料夾路徑<input
+      >資料夾路徑<input
         id="folderPath"
         type="text"
         placeholder="~/Documents/計網講義"
         autocomplete="off"
     /></label>
-    <button id="bindPath">連結此路徑</button>
-    <button id="folder">選擇講義資料夾</button>
     <p>
-      貼上資料夾路徑並按「連結此路徑」，庫名可留空以使用資料夾名稱。也可以輸入庫名後選專用資料夾。答題前會自動同步此層的
-      PDF、PPTX、TXT 和
-      MD，略過隱藏檔、連結與子資料夾。新放入的講義也會依載入模式傳送。
+      貼上路徑後按「儲存設定」。留空可停用。每題只讀這一層的
+      PDF、PPTX、TXT、MD，略過隱藏檔和符號連結。
     </p>
-    <button id="index">一次匯入個別檔案</button>
-    <button id="delete">刪除所選庫</button>
-    <p>匯入時建議開啟擴充功能選項頁，避免彈窗消失。重建會取代同名索引。</p>
+    <label
+      >載入模式<select id="kbMode">
+        <option value="search">搜尋相關片段（最多 3 段）</option>
+        <option value="full">全文載入（最多 30 萬字元）</option>
+      </select></label
+    >
+    <p>
+      每次雲端答題、核對與備援都會傳送所選文字、檔名和頁碼。全文模式包含資料夾內所有支援檔案的文字，可能大幅增加用量。
+    </p>
   </details>
   <details>
     <summary>操作方式</summary>

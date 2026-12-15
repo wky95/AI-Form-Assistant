@@ -1,16 +1,7 @@
 import fs from "node:fs";
 import { job, config, native, ensure } from "./schema.js";
 import { vault, models, sessionToken } from "./auth.js";
-import {
-  list,
-  choose,
-  index,
-  remove,
-  bindFolder,
-  chooseFolder,
-  lecturePath,
-  folderInfo,
-} from "./kb.js";
+import { inspectFolder } from "./kb.js";
 import { solve } from "./engine.js";
 const origin = JSON.parse(fs.readFileSync("dist/host.json")).allowed_origins[0];
 if (process.argv[2] !== origin) process.exit(1);
@@ -38,13 +29,8 @@ async function handle(m) {
       ),
     };
   const x = native.parse(m);
-  if (x.action === "bindPath") return bindFolder(x.name, lecturePath(x.path));
-  if (x.action === "folder") return bindFolder(x.name, chooseFolder());
-  if (x.action === "index") return { chunks: await index(x.name, choose()) };
-  if (x.action === "delete") {
-    remove(x.name);
-    return {};
-  }
+  if (x.action === "checkPath")
+    return { count: inspectFolder(x.path).files.length };
   let state = "READY",
     catalog = [],
     free = false;
@@ -57,14 +43,7 @@ async function handle(m) {
   } catch (e) {
     state = /^[A-Z_]+$/.test(e.message) ? e.message : "OFFLINE";
   }
-  const libraries = list();
-  return {
-    state,
-    catalog,
-    free,
-    libraries,
-    folders: Object.fromEntries(libraries.map((n) => [n, folderInfo(n)])),
-  };
+  return { state, catalog, free };
 }
 let data = Buffer.alloc(0),
   handled = false;

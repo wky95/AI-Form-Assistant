@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import JSZip from "jszip";
-import { fullText, index, remove, retrieve, list } from "../src/kb.js";
+import { references, inspectFolder } from "../src/kb.js";
 test("PDFKit, PPTX, TXT and Markdown retrieval, replacement and deletion", async (t) => {
-  const dir = fs.mkdtempSync("/tmp/afa-kb-");
+  const dir = fs.mkdtempSync("/private/tmp/afa-kb-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const dest = dir + "/db";
   fs.writeFileSync(dir + "/a.txt", "electromagnetics");
   fs.writeFileSync(dir + "/b.md", "# 第一章\n快取記憶體");
   const zip = new JSZip();
@@ -24,32 +23,28 @@ test("PDFKit, PPTX, TXT and Markdown retrieval, replacement and deletion", async
       stdio: ["pipe", "pipe", "ignore"],
     }),
   );
-  await index("test", [dir], dest);
-  assert.deepEqual(list(dest), ["test"]);
   for (const [s, f, page] of [
     ["快取", "b.md", 1],
     ["Rutherford", "p.pdf", 1],
     ["electromagnetics", "a.txt", 1],
     ["capacitance", "deck.pptx", 2],
   ]) {
-    const [hit] = retrieve("test", s, dest);
+    const [hit] = await references(dir, "search", s);
     assert.equal(hit.file, f);
     assert.equal(hit.page, page);
   }
   assert.deepEqual(
-    fullText("test", dest)
+    (await references(dir, "full"))
       .filter((r) => r.file === "deck.pptx")
       .map((r) => r.page),
     [1, 2],
   );
-  await index("test", [dir + "/a.txt"], dest);
-  assert.deepEqual(retrieve("test", "Rutherford", dest), []);
-  remove("test", dest);
-  assert.deepEqual(list(dest), []);
+  fs.unlinkSync(dir + "/p.pdf");
+  assert.deepEqual(await references(dir, "search", "Rutherford"), []);
 });
 
-test("full text preserves overlapping windows, Unicode and same-name files", async (t) => {
-  const dir = fs.mkdtempSync("/tmp/afa-full-");
+test("full text preserves Unicode and does not duplicate window boundaries", async (t) => {
+  const dir = fs.mkdtempSync("/private/tmp/afa-full-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const texts = [
     "甲".repeat(699) + "🌊" + "b".repeat(900),
@@ -58,52 +53,49 @@ test("full text preserves overlapping windows, Unicode and same-name files", asy
     "e",
   ];
   const files = texts.map((s, i) => {
-    fs.mkdirSync(dir + "/" + i);
-    const f = dir + "/" + i + "/notes.txt";
+    const f = dir + "/" + i + ".txt";
     fs.writeFileSync(f, s);
     return f;
   });
-  await index("test", files, dir);
   assert.deepEqual(
-    fullText("test", dir).map((r) => r.body),
+    (await references(dir, "full")).map((r) => r.body),
     texts,
   );
-  assert.deepEqual(retrieve("test", "unrelated", dir), []);
-  assert.throws(() => fullText("", dir), /KB_REQUIRED/);
+  assert.deepEqual(await references(dir, "search", "unrelated"), []);
+  assert.deepEqual(await references("", "full"), []);
   fs.writeFileSync(files[0], "a ".repeat(150001));
-  await index("test", [files[0]], dir);
-  assert.throws(() => fullText("test", dir), /KB_TOO_LARGE/);
+  await assert.rejects(references(dir, "full"), /KB_TOO_LARGE/);
 });
-
-test("linked folder syncs changes before use, excludes unrelated files and fails closed", async (t) => {
-  const { bindFolder, refreshFolder, folderInfo } =
-    await import("../src/kb.js");
-  const dir = fs.mkdtempSync("/tmp/afa-sync-");
+test("single folder reads edits directly without writing an index or mixing folders", async (t) => {
+  const dir = fs.mkdtempSync("/private/tmp/afa-sync-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const root = dir + "/lectures",
-    db = dir + "/db";
+  const root = dir + "/lectures";
   fs.mkdirSync(root + "/sub", { recursive: true });
   for (const f of ["sub/private.txt", ".hidden.md", "ignore.jpg"])
     fs.writeFileSync(root + "/" + f, "private");
   fs.symlinkSync(root + "/.hidden.md", root + "/link.md");
-  await assert.rejects(bindFolder("test", root, db), /FOLDER_EMPTY/);
+  await assert.rejects(references(root, "full"), /FOLDER_EMPTY/);
   fs.writeFileSync(root + "/a.txt", "alpha");
-  await bindFolder("test", root, db);
-  assert.deepEqual(folderInfo("test", db), { folder: "lectures", count: 1 });
+  await references(root, "full");
+  assert.equal(inspectFolder(root).files.length, 1);
+  fs.writeFileSync(dir + "/other.txt", "other");
+  assert.deepEqual(
+    (await references(dir, "full")).map((x) => x.body),
+    ["other"],
+  );
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["lectures", "other.txt"]);
   fs.writeFileSync(root + "/a.txt", "beta");
   fs.writeFileSync(root + "/b.md", "gamma");
-  await refreshFolder("test", db);
   assert.deepEqual(
-    fullText("test", db).map((r) => r.body),
+    (await references(root, "full")).map((r) => r.body),
     ["beta", "gamma"],
   );
   fs.unlinkSync(root + "/a.txt");
-  await refreshFolder("test", db);
-  assert.deepEqual(retrieve("test", "beta", db), []);
+  assert.deepEqual(await references(root, "search", "beta"), []);
   fs.unlinkSync(root + "/b.md");
-  await assert.rejects(refreshFolder("test", db), /FOLDER_EMPTY/);
+  await assert.rejects(references(root, "full"), /FOLDER_EMPTY/);
   fs.renameSync(root, root + "2");
-  await assert.rejects(refreshFolder("test", db), /FOLDER_UNAVAILABLE/);
+  await assert.rejects(references(root, "full"), /FOLDER_UNAVAILABLE/);
 });
 
 test("typed paths are restricted to explicit folders and never taken from a question", async (t) => {
@@ -128,11 +120,16 @@ test("typed paths are restricted to explicit folders and never taken from a ques
     dir + "/missing",
   ])
     assert.throws(() => lecturePath(p));
-  assert.ok(
-    native.safeParse({ action: "bindPath", name: "demo", path: root }).success,
-  );
+  assert.ok(native.safeParse({ action: "checkPath", path: root }).success);
   assert.equal(
     native.safeParse({ action: "folder", name: "demo", path: root }).success,
     false,
   );
+});
+
+test("retired library commands cannot trigger file pickers or erase old indexes", async () => {
+  const { native, storedConfig } = await import("../src/schema.js");
+  for (const action of ["bindPath", "folder", "index", "delete", "list"])
+    assert.equal(native.safeParse({ action, name: "old" }).success, false);
+  assert.equal(storedConfig({ context: true, kb: "old" }).persistent, false);
 });
