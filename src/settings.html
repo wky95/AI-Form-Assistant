@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="UTF-8" /><title>AI Form Assistant</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      width: 382px;
+      margin: 18px auto;
+      padding: 0 16px;
+      color: #20354a;
+      font: 14px/1.55 system-ui;
+      background: #f7f9fc;
+    }
+    h1 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: -0.7px;
+    }
+    small,
+    p {
+      color: #52657a;
+    }
+    section,
+    details {
+      background: white;
+      padding: 13px;
+      border: 1px solid #dfe5ee;
+      border-radius: 12px;
+      margin: 10px 0;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    label {
+      display: block;
+      margin: 8px 0;
+    }
+    select,
+    textarea,
+    input:not([type="checkbox"]) {
+      font: inherit;
+      background: white;
+      border: 1px solid #ccd6df;
+      border-radius: 6px;
+      width: 100%;
+      padding: 6px;
+      color: inherit;
+    }
+    button {
+      color: #183c49;
+      background: #e6eff3;
+      padding: 8px 11px;
+      border: 0;
+      border-radius: 7px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button:hover {
+      filter: brightness(0.93);
+    }
+    #save {
+      background: #11695e;
+      color: white;
+    }
+    footer {
+      position: sticky;
+      bottom: 0;
+      background: #f7f9fc;
+      padding: 10px 0;
+    }
+    output {
+      display: block;
+      color: #08665c;
+      overflow-wrap: anywhere;
+    }
+    a {
+      color: #11695e;
+    }
+    input {
+      accent-color: #11695e;
+    }
+  </style>
+  <h1>AI Form Assistant</h1>
+  <small>一次一題 · 永不提交</small>
+  <section>
+    <output id="link">正在確認本機連線…</output><output id="recent"></output>
+    <button id="cancel">取消推理</button> <button id="undo">撤銷</button>
+    <button id="clear">清除暫存紀錄</button>
+  </section>
+  <label
+    >服務<select id="provider">
+      <option value="plus">ChatGPT 方案</option>
+      <option value="gemini">Gemini 4 Hydrogen</option>
+      <option value="mock">Mock · 僅測試題</option>
+    </select></label
+  >
+  <label
+    >ChatGPT 模型<select id="model">
+      <option value="">帳號清單第一個模型</option>
+    </select></label
+  >
+  <label
+    >推理程度<select id="effort">
+      <option>auto</option>
+      <option>low</option>
+      <option>medium</option>
+      <option>high</option>
+      <option>xhigh</option>
+    </select></label
+  >
+  <details open>
+    <summary>授權與資料傳送</summary>
+    <p>
+      Continue with ChatGPT 請在 Terminal 執行 ./start.sh login。<a
+        href="https://chatgpt.com/#settings/Usage"
+        target="_blank"
+        >管理方案用量</a
+      >
+    </p>
+    <label
+      ><input type="checkbox" id="plan" />
+      已確認僅使用方案額度，允許傳送本題、圖片及選用的講義片段與上下文</label
+    >
+    <label
+      ><input type="checkbox" id="fallback" /> Plus 無法登入或額度耗盡時改用
+      Gemini</label
+    >
+    <label
+      ><input type="checkbox" id="consent" /> 確認 Gemini 專案未開帳單，同意<a
+        href="https://ai.google.dev/gemini-api/terms"
+        target="_blank"
+        >免費資料條款</a
+      >及上述資料傳送（可能用於改善產品）</label
+    >
+  </details>
+  <details>
+    <summary>回答與查證</summary>
+    <label><input type="checkbox" id="verify" /> 獨立重答並比對</label
+    ><label><input type="checkbox" id="context" /> 帶入本頁已核對的四題</label>
+    <label
+      ><input type="checkbox" id="search" />
+      必要時查閱官方文件，或送出題目前180字至維基百科搜尋</label
+    >
+    <label>語言<input id="language" /></label
+    ><label>格式<input id="format" /></label
+    ><label
+      >自訂提示<textarea rows="3" maxlength="2000" id="prompt"></textarea>
+    </label>
+  </details>
+  <details>
+    <summary>知識庫</summary>
+    <label
+      >使用<select id="kb">
+        <option value="">不使用</option>
+      </select></label
+    ><label>新建或重建的名稱<input id="name" placeholder="例：計組" /></label>
+    <button id="index">選擇檔案並建索引</button>
+    <button id="delete">刪除所選庫</button>
+    <p>匯入時建議開啟擴充功能選項頁，避免彈窗消失。重建會取代同名索引。</p>
+  </details>
+  <details>
+    <summary>操作方式</summary>
+    <label><input type="checkbox" id="double" /> 雙擊題目</label>
+    <small>Alt、Ctrl 或 Meta，可加 Shift。例如 Alt+KeyA。</small>
+    <label>回答<input id="k0" /></label><label>重查<input id="k1" /></label
+    ><label>撤銷<input id="k2" /></label><label>取消<input id="k3" /></label>
+  </details>
+  <footer>
+    <output id="notice"></output><button id="save">儲存設定</button>
+    <button id="open">完整設定頁</button>
+  </footer>
+  <script src="settings.js"></script>
+</html>

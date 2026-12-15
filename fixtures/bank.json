@@ -1,0 +1,21 @@
+[
+  {
+    "title": "2 + 2 = ? Answer digits only.",
+    "expected": "4"
+  },
+  {
+    "title": "五乘七等於多少？只填阿拉伯數字",
+    "expected": "35"
+  },
+  {
+    "title": "How many black circles? Digits only.",
+    "expected": "3",
+    "images": [
+      {
+        "for": "question",
+        "alt": "",
+        "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAA8CAAAAADqRc9bAAAAr0lEQVR4nO2YwQ7CMAzF+v8/DUc0SGCNVo9U9rGT93zsNh4NGXcHVDCawmgKoymMpjCawmgKoyny6PFi/q1r3ezBOFKdXeNmx+/Udxe44emHOjFNuOFZTH33aneX6MQ9tcy4wUlOffdad4/oL+7PZco12mijjTbaaKPD6JZ3j57RLe/TPb9ceka3/BqP9JOzjLvTH6ajPjULuJv9Nf1jjKYwmsJoCqMpjKYwmqJl9BNPcuTrVbJ2xgAAAABJRU5ErkJggg=="
+      }
+    ]
+  }
+]

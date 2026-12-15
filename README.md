@@ -53,7 +53,7 @@ chmod +x setup.sh start.sh validate.sh scripts/install-host.sh
 ./start.sh probe plus --confirmed-free MODEL_SLUG high
 ```
 
-打開設定，選 ChatGPT 方案、模型與推理程度，勾選方案及資料傳送確認後儲存。預設 high，若不支援可改 auto 省略參數。明確選擇的模型不可用時會停止。EXPIRED 時重新執行 login。沒有自動續期。執行 `./start.sh logout` 清除本機 Plus 和 Gemini 憑證，保留主機與註冊 ID 以便同帳號重登。另可在 ChatGPT 設定撤回授權。
+打開設定，選 ChatGPT 方案、模型與推理程度，勾選方案及資料傳送確認後儲存。預設 high，若不支援可改 auto 省略參數。明確選擇的模型不可用時會停止。舊版首次更新請重新登入。若登入顯示 Auto-refresh enabled，後續會按需續期。若顯示 LOGIN_REQUIRED 或 EXPIRED，請執行 `./start.sh login`。執行 `./start.sh logout` 清除本機 Plus 和 Gemini 憑證，保留主機與註冊 ID 以便同帳號重登。另可在 ChatGPT 設定撤回授權。
 
 ## 4 Gemini 備援（選用）
 
@@ -106,3 +106,15 @@ PDFKit 取文字層，PPTX 取投影片文字，TXT/MD 使用 UTF-8。單檔上�
 - 參閱 [架構與限制](SPEC.md)、[驗證紀錄](VALIDATION.md) 及 [更新紀錄](CHANGELOG.md)。
 
 本專案為獨立開發的工具，與 Google、OpenAI 無隸屬關係。
+
+## Chrome 擴充功能 0.1.1（2026-12-15）
+
+請在預覽或作答頁雙擊題幹。多選支援同一清單下每列一個核取方塊的 Google Forms 結構。多重題幹、混合輸入或多組清單仍拒絕。短答使用原生值設定與文字輸入事件。更新後重新載入擴充功能並刷新表單，不需重裝後端。
+
+39 項離線測試通過。Chrome 預覽另用暫時離線答案驗證多選三項、短答寫入與兩題復原，未提交。此測試不衡量模型推理。
+
+## ChatGPT 按需續期
+
+舊版安裝在專案根目錄執行 `./scripts/install-host.sh && ./start.sh login`。登入取得的續期憑證只保存在本機 Keychain。開啟設定、列出模型或開始 Plus 答題時，若有效期剩不到一分鐘或已過期，使用同一帳號的正式 client ID 向固定的官方端點換發憑證。使用跨程序 SQLite 鎖避免重複換發，鎖檔不保存登入資料。網路失敗保留原紀錄，不重送推理。若授權已撤回或續期憑證失效，需重新登入。登出清除本機憑證，遠端授權可至 ChatGPT 設定撤回。
+
+依據 [OpenAI 帳號與工作階段文件](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)。續期以離線替身測試，尚未驗證實際帳號換發。

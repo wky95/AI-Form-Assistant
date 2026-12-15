@@ -1,0 +1,138 @@
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
+import { DOMParser } from "linkedom";
+import JSZip from "jszip";
+import { ensure } from "./schema.js";
+export const base = path.join(
+  os.homedir(),
+  "Library/Application Support/AI Form Assistant/index",
+);
+const file = (name, dir) => {
+  ensure(/^[\p{L}\d_-]{1,40}$/u.test(name), "NAME");
+  return path.join(dir, name + ".json");
+};
+export const list = (dir = base) =>
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir)
+        .filter((f) => f.endsWith(".json"))
+        .map((f) => f.slice(0, -5))
+    : [];
+export const remove = (name, dir = base) => fs.rmSync(file(name, dir));
+export function choose() {
+  const script =
+    'choose file with prompt "選取講義（可複選）" with multiple selections allowed';
+  return execFileSync(
+    "/usr/bin/osascript",
+    [
+      "-e",
+      "set xs to " + script,
+      "-e",
+      'set resultPaths to ""',
+      "-e",
+      "repeat with x in xs",
+      "-e",
+      "set resultPaths to resultPaths & POSIX path of x & linefeed",
+      "-e",
+      "end repeat",
+      "-e",
+      "return resultPaths",
+    ],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+  )
+    .trimEnd()
+    .split("\n");
+}
+async function pages(f) {
+  if (/\.pdf$/i.test(f))
+    return JSON.parse(
+      execFileSync("./dist/mac", ["pdf", f], { maxBuffer: 30000000 }),
+    );
+  if (/\.pptx$/i.test(f)) {
+    const z = await JSZip.loadAsync(fs.readFileSync(f)),
+      out = [];
+    for (const k of Object.keys(z.files)
+      .filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k))
+      .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))) {
+      const xml = await z.file(k).async("string");
+      const doc = new DOMParser().parseFromString(xml, "text/xml");
+      out.push(
+        Array.from(doc.getElementsByTagName("a:t"), (n) => n.textContent).join(
+          "\n",
+        ),
+      );
+    }
+    return out;
+  }
+  return [fs.readFileSync(f, "utf8")];
+}
+const terms = (s) => [
+  ...new Set(
+    s
+      .toLowerCase()
+      .match(/[a-z0-9]{2,}/gu)
+      ?.filter(Boolean) || [],
+  ),
+  ...new Set([...s.matchAll(/(?=(\p{Script=Han}{2}))/gu)].map((m) => m[1])),
+];
+export async function index(name, paths, dir = base) {
+  const chunks = [],
+    postings = Object.create(null);
+  async function walk(f) {
+    const stat = fs.lstatSync(f);
+    if (stat.isSymbolicLink()) return;
+    if (stat.isDirectory()) {
+      for (const x of fs.readdirSync(f))
+        if (!x.startsWith(".")) await walk(path.join(f, x));
+      return;
+    }
+    if (!stat.isFile() || !/\.(pdf|pptx|md|txt)$/i.test(f)) return;
+    ensure(stat.size <= 50000000, "FILE_SIZE");
+    const content = await pages(f);
+    ensure(
+      content.some((x) => x.trim()),
+      "NO_TEXT",
+    );
+    content.forEach((s, i) => {
+      let chapter = s.trim().split("\n")[0].slice(0, 80);
+      for (let j = 0; j < s.length; j += 700) {
+        const body = s.slice(j, j + 800);
+        chapter = body.match(/^#{1,6} (.+)/m)?.[1].slice(0, 80) || chapter;
+        const id =
+          chunks.push({ file: path.basename(f), page: i + 1, chapter, body }) -
+          1;
+        for (const term of terms(body)) (postings[term] ??= []).push(id);
+      }
+    });
+  }
+  for (const p of paths) await walk(p);
+  ensure(chunks.length, "EMPTY");
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const dest = file(name, dir),
+    tmp = dest + crypto.randomUUID();
+  fs.writeFileSync(tmp, JSON.stringify({ chunks, postings }), {
+    mode: 0o600,
+    flag: "wx",
+  });
+  fs.renameSync(tmp, dest);
+  return chunks.length;
+}
+export function retrieve(name, s, dir = base) {
+  if (!name) return [];
+  const { chunks, postings } = JSON.parse(fs.readFileSync(file(name, dir)));
+  const scores = new Map();
+  for (const t of terms(s)) {
+    const ids = Object.hasOwn(postings, t) ? postings[t] : [];
+    for (const i of ids)
+      scores.set(
+        i,
+        (scores.get(i) || 0) + Math.log(1 + chunks.length / ids.length),
+      );
+  }
+  return [...scores]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([i]) => chunks[i]);
+}
