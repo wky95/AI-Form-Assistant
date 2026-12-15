@@ -78,7 +78,82 @@ const terms = (s) => [
   ...new Set([...s.matchAll(/(?=(\p{Script=Han}{2}))/gu)].map((m) => m[1])),
 ];
 const stride = 700;
-export async function index(name, paths, dir = base) {
+export function chooseFolder() {
+  try {
+    return execFileSync(
+      "/usr/bin/osascript",
+      [
+        "-e",
+        'POSIX path of (choose folder with prompt "選擇專用講義資料夾。之後會自動讀取此層的 PDF、PPTX、TXT、MD。")',
+      ],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    ).trimEnd();
+  } catch {
+    throw Error("FOLDER_CANCELLED");
+  }
+}
+
+function scan(root) {
+  try {
+    ensure(
+      path.isAbsolute(root) && fs.realpathSync(root) === root,
+      "FOLDER_UNAVAILABLE",
+    );
+    const files = [];
+    for (const entry of fs.readdirSync(root).sort()) {
+      if (entry.startsWith(".") || !/\.(pdf|pptx|md|txt)$/i.test(entry))
+        continue;
+      const f = path.join(root, entry),
+        stat = fs.lstatSync(f, { bigint: true });
+      if (stat.isFile())
+        files.push([
+          entry,
+          String(stat.size),
+          String(stat.mtimeNs),
+          String(stat.ctimeNs),
+          String(stat.ino),
+        ]);
+    }
+    return files;
+  } catch {
+    throw Error("FOLDER_UNAVAILABLE");
+  }
+}
+
+export async function bindFolder(name, folder, dir = base) {
+  ensure(
+    !fs.lstatSync(path.resolve(folder)).isSymbolicLink(),
+    "FOLDER_UNAVAILABLE",
+  );
+  const root = fs.realpathSync(folder);
+  const files = scan(root);
+  ensure(files.length, "FOLDER_EMPTY");
+  const chunks = await index(
+    name,
+    files.map(([x]) => path.join(root, x)),
+    dir,
+    { root, files },
+  );
+  return { chunks, folder: path.basename(root), count: files.length };
+}
+
+export function folderInfo(name, dir = base) {
+  try {
+    const { source } = JSON.parse(fs.readFileSync(file(name, dir)));
+    if (source)
+      return { folder: path.basename(source.root), count: source.files.length };
+  } catch {}
+}
+
+export async function refreshFolder(name, dir = base) {
+  if (!name) return;
+  const { source } = JSON.parse(fs.readFileSync(file(name, dir)));
+  if (!source) return;
+  if (JSON.stringify(scan(source.root)) !== JSON.stringify(source.files))
+    await bindFolder(name, source.root, dir);
+}
+
+export async function index(name, paths, dir = base, source) {
   const chunks = [],
     postings = Object.create(null);
   async function walk(f) {
@@ -113,7 +188,12 @@ export async function index(name, paths, dir = base) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const dest = file(name, dir),
     tmp = dest + crypto.randomUUID();
-  fs.writeFileSync(tmp, JSON.stringify({ chunks, postings }), {
+  if (source)
+    ensure(
+      JSON.stringify(scan(source.root)) === JSON.stringify(source.files),
+      "FOLDER_CHANGED",
+    );
+  fs.writeFileSync(tmp, JSON.stringify({ chunks, postings, source }), {
     mode: 0o600,
     flag: "wx",
   });

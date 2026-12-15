@@ -88,7 +88,7 @@
   <section>
     <output id="link">正在確認本機連線…</output><output id="recent"></output>
     <button id="cancel">取消推理</button> <button id="undo">撤銷</button>
-    <button id="clear">清除暫存紀錄</button>
+    <button id="clear">清除快取並重設工作階段</button>
   </section>
   <label
     >服務<select id="provider">
@@ -139,7 +139,16 @@
   <details>
     <summary>回答與查證</summary>
     <label><input type="checkbox" id="verify" /> 獨立重答並比對</label
-    ><label><input type="checkbox" id="context" /> 帶入本頁已核對的四題</label>
+    ><label
+      ><input type="checkbox" id="context" /> 帶入本頁最近四筆已核對問答</label
+    >
+    <label
+      ><input type="checkbox" id="persistent" /> 保留工作階段直到清除快取</label
+    >
+    <p>
+      開啟後，相同表單、知識庫及服務重開仍會帶入最近 20
+      筆已核對問答。題幹摘要、答案及來源會保存在此瀏覽器，並在答題時傳送。此選項優先於本頁模式。每次使用模型仍會傳送講義內容。
+    </p>
     <label
       ><input type="checkbox" id="search" />
       必要時查閱官方文件，或送出題目前180字至維基百科搜尋</label
@@ -168,7 +177,12 @@
       30 萬字元請分庫使用。
     </p>
     <label>新建或重建的名稱<input id="name" placeholder="例：計組" /></label>
-    <button id="index">選擇檔案並建索引</button>
+    <button id="folder">選擇講義資料夾</button>
+    <p>
+      輸入庫名後選專用資料夾。答題前會自動同步此層的 PDF、PPTX、TXT 和
+      MD，略過隱藏檔、連結與子資料夾。新放入的講義也會依載入模式傳送。
+    </p>
+    <button id="index">一次匯入個別檔案</button>
     <button id="delete">刪除所選庫</button>
     <p>匯入時建議開啟擴充功能選項頁，避免彈窗消失。重建會取代同名索引。</p>
   </details>

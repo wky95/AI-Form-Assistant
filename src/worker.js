@@ -1,4 +1,6 @@
 import { allowed, config, job, result, ensure } from "./schema.js";
+import { sessions } from "./sessions.js";
+const updateSession = sessions(chrome.storage.local);
 const host = "local.ai_form_assistant";
 const settings = async () =>
   config.parse((await chrome.storage.local.get("settings")).settings || {});
@@ -33,6 +35,15 @@ chrome.runtime.onConnect.addListener((p) => {
       started = true;
       const j = job.parse(msg),
         cfg = await settings();
+      if (cfg.persistent) {
+        const saved = await updateSession(p.sender.url, cfg, {
+          action: "resume",
+        });
+        ensure(saved.session === j.session, "SESSION_STALE");
+        j.history = saved.history.filter(
+          (h) => h.fingerprint !== j.fingerprint,
+        );
+      } else if (!cfg.context) j.history = [];
       if (done) return;
       report("RUNNING");
       n = chrome.runtime.connectNative(host);
@@ -86,7 +97,7 @@ chrome.runtime.onConnect.addListener((p) => {
       });
       n.postMessage({
         ...j,
-        history: cfg.context ? j.history : [],
+        history: cfg.context || cfg.persistent ? j.history : [],
         config: cfg,
       });
     } catch (e) {
@@ -97,8 +108,12 @@ chrome.runtime.onConnect.addListener((p) => {
 async function route(m, s) {
   if (allowed(s, chrome.runtime.id)) {
     if (m.action === "config") {
-      const { keys, double, context } = await settings();
-      return { keys, double, context };
+      const { keys, double, context, persistent } = await settings();
+      return { keys, double, context, persistent };
+    }
+    if (["resume", "remember", "drop"].includes(m.action)) {
+      const out = await updateSession(s.url, await settings(), m);
+      return { ok: true, session: out.session };
     }
     if (m.action === "report" && /^[A-Z_0-9]{1,40}$/.test(m.code)) {
       const prev = (await chrome.storage.session.get("recent")).recent;
@@ -125,7 +140,7 @@ async function route(m, s) {
       settings: await settings(),
       ...(await chrome.storage.session.get("recent")),
     };
-  if (["status", "index", "delete"].includes(m.action))
+  if (["status", "folder", "index", "delete"].includes(m.action))
     return chrome.runtime
       .sendNativeMessage(
         host,
@@ -140,7 +155,10 @@ async function route(m, s) {
     ensure(parsed.success, "INVALID_SETTINGS");
     await chrome.storage.local.set({ settings: parsed.data });
   }
-  if (m.action === "clear") await chrome.storage.session.clear();
+  if (m.action === "clear") {
+    await updateSession(null, null, m);
+    await chrome.storage.session.clear();
+  }
   const all = ["clear", "save"].includes(m.action);
   const tabs = await chrome.tabs.query(
     all ? {} : { active: true, currentWindow: true },

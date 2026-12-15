@@ -49,7 +49,7 @@ function run(file, globals) {
     },
   );
 }
-function setup(disconnected = false) {
+function setup(disconnected = false, persistent = false) {
   const origin = JSON.parse(fs.readFileSync("dist/host.json"))
       .allowed_origins[0],
     id = origin.split("/")[2],
@@ -85,14 +85,17 @@ function setup(disconnected = false) {
       return client;
     },
   };
-  const session = {};
+  const session = {},
+    local = { settings: { provider: "mock", persistent } };
   run("worker", {
     chrome: {
       runtime: wr,
       storage: {
         local: {
           setAccessLevel() {},
-          get: async () => ({ settings: { provider: "mock" } }),
+          get: async () => structuredClone(local),
+          set: async (x) => Object.assign(local, structuredClone(x)),
+          remove: async (k) => delete local[k],
         },
         session: {
           get: async () => session,
@@ -159,7 +162,7 @@ function setup(disconnected = false) {
       value: () => nodes.map((n) => n.getAttribute("aria-checked")).join(","),
     };
   }
-  return { tab, stats, session };
+  return { tab, stats, session, local };
 }
 test("bundled content → worker → native mock, two tabs, duplicate, undo, recheck", async () => {
   const { tab, stats, session } = setup(),
@@ -218,4 +221,25 @@ test("disconnected mock only answers the exact smoke fixture", async () => {
   await wait(160);
   assert.equal(a.value(), "false,true", JSON.stringify(session));
   assert.equal(b.value(), "false,false");
+});
+
+test("bundled persistent mode reuses form session after reload and removes undone answer", async () => {
+  const { tab, local, session } = setup(false, true);
+  const entry = () => Object.values(local.formSessions || {})[0];
+  const fill = async (id) => {
+    const page = tab(id);
+    await wait(25);
+    page.fire("dblclick");
+    for (let i = 0; i < 80 && !entry()?.history.length; i++) await wait(50);
+    assert.equal(entry()?.history.length, 1, JSON.stringify(session));
+    assert.equal(page.value(), "false,true");
+    return page;
+  };
+  const a = await fill(1);
+  const id = entry().session;
+  a.key("Z");
+  await wait(120);
+  assert.equal(entry().history.length, 0);
+  await fill(2);
+  assert.equal(entry().session, id);
 });

@@ -74,3 +74,34 @@ test("full text preserves overlapping windows, Unicode and same-name files", asy
   await index("test", [files[0]], dir);
   assert.throws(() => fullText("test", dir), /KB_TOO_LARGE/);
 });
+
+test("linked folder syncs changes before use, excludes unrelated files and fails closed", async (t) => {
+  const { bindFolder, refreshFolder, folderInfo } =
+    await import("../src/kb.js");
+  const dir = fs.mkdtempSync("/tmp/afa-sync-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const root = dir + "/lectures",
+    db = dir + "/db";
+  fs.mkdirSync(root + "/sub", { recursive: true });
+  for (const f of ["sub/private.txt", ".hidden.md", "ignore.jpg"])
+    fs.writeFileSync(root + "/" + f, "private");
+  fs.symlinkSync(root + "/.hidden.md", root + "/link.md");
+  await assert.rejects(bindFolder("test", root, db), /FOLDER_EMPTY/);
+  fs.writeFileSync(root + "/a.txt", "alpha");
+  await bindFolder("test", root, db);
+  assert.deepEqual(folderInfo("test", db), { folder: "lectures", count: 1 });
+  fs.writeFileSync(root + "/a.txt", "beta");
+  fs.writeFileSync(root + "/b.md", "gamma");
+  await refreshFolder("test", db);
+  assert.deepEqual(
+    fullText("test", db).map((r) => r.body),
+    ["beta", "gamma"],
+  );
+  fs.unlinkSync(root + "/a.txt");
+  await refreshFolder("test", db);
+  assert.deepEqual(retrieve("test", "beta", db), []);
+  fs.unlinkSync(root + "/b.md");
+  await assert.rejects(refreshFolder("test", db), /FOLDER_EMPTY/);
+  fs.renameSync(root, root + "2");
+  await assert.rejects(refreshFolder("test", db), /FOLDER_UNAVAILABLE/);
+});

@@ -13,8 +13,8 @@ let settings = config.parse({}),
   current,
   last,
   busy = false;
-const session = crypto.randomUUID(),
-  history = new Map(),
+let session = crypto.randomUUID();
+const history = new Map(),
   versions = new WeakMap();
 const status = (code) =>
   chrome.runtime.sendMessage({ action: "report", code }).catch(() => {});
@@ -29,9 +29,19 @@ const key = (e) =>
   ]
     .filter(Boolean)
     .join("+");
+function drop(r) {
+  const h = history.get(r);
+  history.delete(r);
+  if (settings.persistent && h) {
+    const { session, fingerprint } = h.record;
+    chrome.runtime
+      .sendMessage({ action: "drop", session, fingerprint })
+      .catch(() => {});
+  }
+}
 function invalidate(r) {
   versions.set(r, version(r) + 1);
-  history.delete(r);
+  drop(r);
   if (last?.d.root === r) last = null;
   if (current?.root === r) cancel();
 }
@@ -76,12 +86,12 @@ function context() {
   for (const [r, h] of history)
     try {
       if (!unchanged(h.d, h.after)) {
-        history.delete(r);
+        drop(r);
         continue;
       }
       if (settings.context && h.record.verified) out.push(h.record);
     } catch {
-      history.delete(r);
+      drop(r);
     }
   return out.slice(-4);
 }
@@ -95,7 +105,7 @@ async function run(action, root) {
     busy = true;
     try {
       await old.undo(() => last === old);
-      history.delete(old.d.root);
+      drop(old.d.root);
       last = null;
       status("UNDONE");
     } catch {
@@ -138,7 +148,15 @@ async function run(action, root) {
     ).join("-");
     const q = await images(d);
     ensure(guard() && unchanged(d, before), "STALE");
-    history.delete(root);
+    drop(root);
+    let records = context();
+    if (settings.persistent) {
+      const saved = await chrome.runtime.sendMessage({ action: "resume" });
+      ensure(saved.ok, saved.error || "SESSION_ERROR");
+      ensure(guard() && unchanged(d, before), "STALE");
+      session = saved.session;
+      records = [];
+    }
     const port = (op.port = chrome.runtime.connect({ name: "one" }));
     const reply = await new Promise((resolve, reject) => {
       port.onMessage.addListener(resolve);
@@ -150,7 +168,7 @@ async function run(action, root) {
         session,
         fingerprint,
         q,
-        history: context(),
+        history: records,
       });
     });
     ensure(reply.ok, reply.error || "BACKEND");
@@ -174,8 +192,22 @@ async function run(action, root) {
       time: Date.now(),
       verified: a.verified,
     });
-    if (settings.context && record.success)
+    if (
+      (settings.context || settings.persistent) &&
+      record.success &&
+      guard()
+    ) {
       history.set(root, { d, after: tx.after, record: record.data });
+      if (settings.persistent) {
+        const saved = await chrome.runtime.sendMessage({
+          action: "remember",
+          session,
+          fingerprint,
+          record: record.data,
+        });
+        if (!saved.ok) return status("SESSION_SAVE_FAILED");
+      }
+    }
     status("FILLED");
   } catch (e) {
     if (current === op)
@@ -193,16 +225,21 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     !["undo", "cancel", "clear", "refresh"].includes(m.action)
   )
     return;
-  if (m.action === "clear") forget();
-  else if (m.action === "refresh") load();
-  else run(m.action);
+  if (m.action === "clear") {
+    forget();
+    session = crypto.randomUUID();
+  } else if (m.action === "refresh") {
+    cancel();
+    history.clear();
+    load();
+  } else run(m.action);
   reply(true);
 });
 async function load() {
   settings = config.parse(
     await chrome.runtime.sendMessage({ action: "config" }),
   );
-  if (!settings.context) history.clear();
+  if (!settings.context && !settings.persistent) history.clear();
 }
 load()
   .then(() => {

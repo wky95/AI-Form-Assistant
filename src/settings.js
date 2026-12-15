@@ -28,18 +28,35 @@ async function init() {
     if (k === "keys") v.forEach((key, i) => ($("k" + i).value = key));
     else $(k)[typeof v === "boolean" ? "checked" : "value"] = v;
   }
+  function labelLibrary(name, info) {
+    add("kb", name);
+    const item = Array.from($("kb").options).find((o) => o.value === name);
+    item.textContent = info?.folder
+      ? name + " · 資料夾 " + info.folder + "（" + info.count + " 份）"
+      : name;
+  }
   const resetMode = () => {
     $("kbMode").value = "search";
   };
   $("kb").onchange = resetMode;
   $("open").onclick = () => chrome.runtime.openOptionsPage();
-  for (const action of ["save", "clear", "undo", "cancel", "index", "delete"])
+  for (const action of [
+    "save",
+    "clear",
+    "undo",
+    "cancel",
+    "folder",
+    "index",
+    "delete",
+  ])
     $(action).onclick = async () => {
       const name = $(action === "delete" ? "kb" : "name").value.trim();
+      if (["folder", "index"].includes(action) && !name)
+        return show("請先輸入知識庫名稱");
       if (action === "delete" && (!name || !confirm("刪除索引 " + name + "？")))
         return;
       if (
-        action === "index" &&
+        ["folder", "index"].includes(action) &&
         (!name ||
           (Array.from($("kb").options).some((o) => o.value === name) &&
             !confirm(
@@ -79,14 +96,20 @@ async function init() {
         x.ok
           ? action === "save"
             ? "已儲存"
-            : "操作已送出"
+            : action === "clear"
+              ? "已清除快取，下一題將建立新工作階段"
+              : "操作已送出"
           : x.error || "請在表單頁開啟",
       );
-      if (x.ok && action === "index") {
+      if (x.ok && ["folder", "index"].includes(action)) {
         resetMode();
-        add("kb", name);
+        labelLibrary(name, x);
         $("kb").value = name;
-        show("已建立 " + x.chunks + " 個片段，請儲存設定");
+        show(
+          x.folder
+            ? `已連結 ${x.folder}（${x.count} 份），請儲存設定`
+            : "已建立 " + x.chunks + " 個片段，請儲存設定",
+        );
       }
       if (x.ok && action === "delete") {
         resetMode();
@@ -104,7 +127,7 @@ async function init() {
     : "本機未連線 · " + x.error + " · Mock 測試題可離線操作";
   if (x.ok) {
     x.catalog.forEach((m) => add("model", m.slug, m.name));
-    x.libraries.forEach((n) => add("kb", n));
+    x.libraries.forEach((n) => labelLibrary(n, x.folders?.[n]));
   }
 }
 init().catch(() => show("請重新載入擴充功能"));

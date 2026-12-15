@@ -29,6 +29,7 @@ export const config = z
     plan: z.boolean().default(false),
     verify: z.boolean().default(true),
     search: z.boolean().default(false),
+    persistent: z.boolean().default(false),
     context: z.boolean().default(false),
     double: z.boolean().default(true),
     prompt: z.string().max(2000).default(""),
@@ -121,13 +122,13 @@ export const job = z
     session: id,
     fingerprint: short,
     q: question,
-    history: z.array(prior).max(4),
+    history: z.array(prior).max(20),
   })
   .strict()
   .refine((m) => m.history.every((h) => h.session === m.session));
 export const native = z.union([
   z.object({ action: z.literal("status") }).strict(),
-  z.object({ action: z.enum(["index", "delete"]), name }).strict(),
+  z.object({ action: z.enum(["index", "folder", "delete"]), name }).strict(),
 ]);
 export function ensure(ok, msg = "INVALID") {
   if (!ok) throw Error(msg);
